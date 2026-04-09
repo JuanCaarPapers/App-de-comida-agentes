@@ -197,9 +197,9 @@ user_traits AS (
     COALESCE(uos.lifetime_value, 0.0) AS lifetime_value,
     CASE
       WHEN u.fraud_flag THEN (0.18 + 0.28 * (('x'||substr(md5(u.user_id),1,8))::bit(32)::bigint % 100000)/100000.0)
-      WHEN u.created_at > (SELECT ts_now FROM params) - interval '90 days' THEN (0.05 + 0.10 * (('x'||substr(md5(u.user_id),9,8))::bit(32)::bigint % 100000)/100000.0)
-      WHEN COALESCE(uos.total_orders,0) >= 80 THEN (0.02 + 0.06 * (('x'||substr(md5(u.user_id),17,8))::bit(32)::bigint % 100000)/100000.0)
-      ELSE (0.03 + 0.09 * (('x'||substr(md5(u.user_id),25,8))::bit(32)::bigint % 100000)/100000.0)
+      WHEN u.created_at > (SELECT ts_now FROM params) - interval '90 days' THEN (0.05 + 0.10 * (('x'||substr(md5(u.user_id),9,8))::bit(32)::int % 100000)/100000.0)
+      WHEN COALESCE(uos.total_orders,0) >= 80 THEN (0.02 + 0.06 * (('x'||substr(md5(u.user_id),17,8))::bit(32)::int % 100000)/100000.0)
+      ELSE (0.03 + 0.09 * (('x'||substr(md5(u.user_id),25,8))::bit(32)::int % 100000)/100000.0)
     END AS claim_rate
   FROM users u
   LEFT JOIN user_order_stats uos ON uos.user_id = u.user_id
@@ -220,8 +220,8 @@ incident_candidates AS (
     r.avg_rating,
     (
       (
-        ('x' || substr(md5(o.order_id), 1, 8))::bit(32)::bigint
-        + ('x' || substr(md5(o.user_id), 1, 8))::bit(32)::bigint
+        ('x' || substr(md5(o.order_id), 1, 8))::bit(32)::int
+        + ('x' || substr(md5(o.user_id), 1, 8))::bit(32)::int
       ) % 100000
     ) / 100000.0 AS claim_u
   FROM orders o

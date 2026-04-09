@@ -1,6 +1,8 @@
 # AGENTS.md — Backend multi‑agente (incidencias pedidos comida) + guía frontend
 > Documento de referencia para humanos y agentes (LLM) para implementar el backend de evaluación inteligente de incidencias en una app de comida a domicilio, **pensando desde el inicio en la integración con frontend**.
 
+## Importante Todo lo relaccionado con el codigo esta en /C:\Users\usuario\Projects\App de comida agentes\code incluyendo src, test...
+
 ## 0) TL;DR (qué construir primero)
 **MVP (iteración 1)**
 1. **DB Postgres + migraciones** (Alembic) + modelos SQL.

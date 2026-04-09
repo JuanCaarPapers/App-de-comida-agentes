@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from dotenv import load_dotenv
 from src.api.routers.agent_graph import router as agent_graph_router
+from src.api.routers.incidents import router as incidents_router
 import os
 import time
 
@@ -14,8 +15,11 @@ app = FastAPI(title=APP_NAME)
 # Record start time for uptime calculation
 APP_START_TIME = time.time()
 
-# Registrar solo el router del grafo de agentes
+# Legacy/demo router (do not break)
 app.include_router(agent_graph_router, prefix="/api/agent")
+
+# Domain router (MVP)
+app.include_router(incidents_router)
 
 
 @app.get("/")

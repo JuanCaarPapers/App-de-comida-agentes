@@ -1,0 +1,482 @@
+# INFORME INICIAL DE PROYECTO  
+## Sistema Multi‑Agente para Evaluación Inteligente de Incidencias  
+**Contexto: App de gestión de pedidos de comida a domicilio**  
+**Arquitectura basada en agentes con persistencia en SQL**
+
+---
+
+# 1. Resumen Ejecutivo
+
+Se propone el diseño e implementación de un **sistema multi‑agente especializado** para analizar incidencias en pedidos de comida a domicilio, asignar un **nivel de confianza (0–100)** a cada reclamación y proponer una resolución equilibrada entre cliente y negocio.
+
+El sistema estará basado en:
+
+- Arquitectura modular de **4 agentes especialistas**.
+- Persistencia y consulta de información en **SQL como fuente única de verdad**.
+- Uso explícito de **tools (herramientas programáticas)** por cada agente para consultar, calcular y persistir datos.
+- Trazabilidad completa y auditabilidad.
+- Escalado obligatorio a humano en caso de incidencia sanitaria.
+
+---
+
+# 2. Principios Técnicos Clave
+
+1. **SQL como sistema central de almacenamiento.**
+2. Arquitectura desacoplada basada en agentes.
+3. Cada agente opera mediante tools controladas.
+4. Toda variable relevante queda persistida.
+5. Las decisiones son reproducibles y auditables.
+6. Las incidencias sanitarias se escalan directamente.
+
+---
+
+# 3. Arquitectura General del Sistema
+
+## Componentes Principales
+
+- API de Incidencias
+- Base de Datos SQL (PostgreSQL recomendado)
+- Agente 1 – User Trust Agent
+- Agente 2 – Claim Analysis Agent
+- Agente 3 – Context & Risk Aggregator Agent
+- Agente 4 – Resolution Agent
+- Orquestador
+- Sistema de auditoría y logging
+
+---
+
+# 4. Arquitectura de Datos (SQL)
+
+## 4.1 Base de Datos Principal
+
+Motor: PostgreSQL (o equivalente relacional).
+
+### Tablas Principales
+
+**users**
+- user_id (PK)
+- created_at
+- account_status
+- lifetime_value
+- total_orders
+- total_claims
+- trust_score_current
+- fraud_flag
+
+**orders**
+- order_id (PK)
+- user_id (FK)
+- restaurant_id
+- courier_id
+- order_value
+- delivery_timestamp
+- delivery_delay_minutes
+- status
+
+**incidents**
+- incident_id (PK)
+- order_id (FK)
+- user_id (FK)
+- incident_type
+- description
+- created_at
+- health_risk_flag
+- status
+
+**incident_scores**
+- incident_id (FK)
+- user_trust_score
+- claim_confidence_score
+- operational_risk_score
+- final_trust_score
+- model_version
+- created_at
+
+**restaurants**
+- restaurant_id
+- incident_rate_30d
+- avg_rating
+- operational_risk_index
+
+**audit_logs**
+- incident_id
+- agent_name
+- input_payload
+- output_payload
+- timestamp
+
+---
+
+# 5. Definición de Agentes y Uso de Tools
+
+Cada agente funciona como módulo inteligente que opera exclusivamente mediante **tools controladas**, evitando acceso directo libre a datos.
+
+---
+
+# 6. Agente 1: User Trust Agent  
+## Especialista en Perfil Histórico del Usuario  
+## Requisito crítico: Toda información debe provenir o persistirse en SQL
+
+### 6.1 Responsabilidad
+
+Calcular el `UserTrustScore` exclusivamente a partir de datos estructurados almacenados en SQL.
+
+---
+
+### 6.2 Tools del Agente 1
+
+#### Tool 1: fetch_user_data(user_id)
+
+Ejecuta queries SQL:
+
+```sql
+SELECT total_orders,
+       total_claims,
+       lifetime_value,
+       created_at,
+       fraud_flag
+FROM users
+WHERE user_id = :user_id;
+```
+
+---
+
+#### Tool 2: fetch_user_claim_ratio(user_id)
+
+```sql
+SELECT COUNT(*) as total_claims,
+       SUM(CASE WHEN status='CONFIRMED_VALID' THEN 1 ELSE 0 END) as valid_claims
+FROM incidents
+WHERE user_id = :user_id;
+```
+
+---
+
+#### Tool 3: calculate_user_trust_score(features)
+
+Función determinística:
+
+Ejemplo:
+
+```
+score = 100
+- (claims_ratio * 40)
+- (fraud_flag * 30)
++ (account_age_weight)
++ (lifetime_value_weight)
+```
+
+---
+
+#### Tool 4: persist_user_trust_score(user_id, score)
+
+```sql
+UPDATE users
+SET trust_score_current = :score
+WHERE user_id = :user_id;
+```
+
+---
+
+### 6.3 Output
+
+```json
+{
+  "user_trust_score": 74,
+  "explanation": "Ratio bajo de incidencias, alta antigüedad."
+}
+```
+
+---
+
+# 7. Agente 2: Claim Analysis Agent  
+## Especialista en Análisis de Incidencia Actual  
+## Inputs de texto + uso de tools para cálculo
+
+---
+
+### 7.1 Inputs
+
+- incident_type
+- description (texto libre)
+- attachments
+- order_id
+
+---
+
+### 7.2 Subprocesos
+
+1. Análisis semántico del texto.
+2. Clasificación sanitaria.
+3. Validación temporal.
+4. Cálculo de coherencia económica.
+
+---
+
+### 7.3 Tools del Agente 2
+
+#### Tool 1: detect_health_risk(description)
+
+Modelo NLP binario.
+
+Output:
+```
+health_risk_flag = true/false
+```
+
+Si true → escalado inmediato.
+
+---
+
+#### Tool 2: fetch_order_data(order_id)
+
+```sql
+SELECT order_value,
+       delivery_timestamp
+FROM orders
+WHERE order_id = :order_id;
+```
+
+---
+
+#### Tool 3: calculate_claim_confidence(inputs)
+
+Modelo híbrido:
+
+- Consistencia temporal
+- Evidencia adjunta
+- Similitud con fraudes históricos
+- Severidad declarada
+
+Devuelve score 0–100.
+
+---
+
+#### Tool 4: persist_claim_analysis(incident_id, score)
+
+Inserta en incident_scores.
+
+---
+
+### 7.4 Output
+
+```json
+{
+  "claim_confidence_score": 82,
+  "health_risk_flag": false,
+  "explanation": "Reporte inmediato con evidencia válida."
+}
+```
+
+---
+
+# 8. Agente 3: Context & Risk Aggregator Agent  
+## Toma información de otros agentes y usa tools para completar análisis
+
+---
+
+### 8.1 Inputs
+
+- user_trust_score
+- claim_confidence_score
+- order_id
+
+---
+
+### 8.2 Responsabilidad
+
+Evaluar riesgo operativo externo:
+
+- Restaurante
+- Repartidor
+- Saturación horaria
+- Incidencias recientes similares
+
+---
+
+### 8.3 Tools del Agente 3
+
+#### Tool 1: fetch_restaurant_data(order_id)
+
+```sql
+SELECT r.incident_rate_30d,
+       r.operational_risk_index
+FROM restaurants r
+JOIN orders o ON o.restaurant_id = r.restaurant_id
+WHERE o.order_id = :order_id;
+```
+
+---
+
+#### Tool 2: fetch_courier_performance(order_id)
+
+Consulta rendimiento histórico del repartidor.
+
+---
+
+#### Tool 3: calculate_operational_risk(features)
+
+Algoritmo ponderado:
+
+```
+risk =
+(restaurant_incident_rate * 40)
++ (delivery_delay_factor * 30)
++ (courier_incident_rate * 30)
+```
+
+Normalizado 0–100.
+
+---
+
+#### Tool 4: persist_operational_score(incident_id, score)
+
+Inserta en incident_scores.
+
+---
+
+### 8.4 Output
+
+```json
+{
+  "operational_risk_score": 65,
+  "explanation": "Alta tasa de incidencias en restaurante en última semana."
+}
+```
+
+---
+
+# 9. Agente 4: Resolution Agent  
+## Especialista en decisión final  
+## Usa tools para consolidar y calcular score final
+
+---
+
+### 9.1 Inputs
+
+- user_trust_score
+- claim_confidence_score
+- operational_risk_score
+- order_value
+
+---
+
+### 9.2 Tools del Agente 4
+
+#### Tool 1: calculate_final_score()
+
+```
+final_score =
+(0.4 * claim_confidence_score) +
+(0.3 * user_trust_score) +
+(0.3 * operational_risk_score)
+```
+
+---
+
+#### Tool 2: apply_policy_adjustments()
+
+Ajustes según:
+
+- Lifetime value.
+- Promociones activas.
+- Límites financieros.
+- Reglas internas.
+
+---
+
+#### Tool 3: determine_resolution(final_score, order_value)
+
+Reglas:
+
+| Score | Acción |
+|-------|--------|
+| 80–100 | Reembolso total |
+| 60–79 | Reembolso parcial |
+| 40–59 | Escalado |
+| <40 | Revisión manual |
+
+---
+
+#### Tool 4: persist_final_decision()
+
+Inserta:
+
+```sql
+UPDATE incident_scores
+SET final_trust_score = :score
+WHERE incident_id = :incident_id;
+```
+
+Actualiza estado en tabla incidents.
+
+---
+
+### 9.3 Output Final
+
+```json
+{
+  "final_trust_score": 77,
+  "decision": "partial_refund",
+  "refund_amount": 15.00,
+  "justification": "Alta credibilidad y contexto operativo consistente."
+}
+```
+
+---
+
+# 10. Gestión de Incidencias Sanitarias
+
+Si el Agente 2 detecta:
+
+```
+health_risk_flag = true
+```
+
+Entonces:
+
+- Se detiene flujo automático.
+- Estado → `ESCALATED_HEALTH_PRIORITY`.
+- No se ejecuta Agente 4.
+- Se asigna a humano.
+- Se registra en SQL con flag sanitario.
+
+---
+
+# 11. Flujo Completo Resumido
+
+1. Incidencia creada.
+2. Agente 2 analiza texto y detecta riesgo sanitario.
+   - Si sanitario → humano.
+3. Agente 1 consulta SQL y calcula trust score.
+4. Agente 3 consulta SQL y calcula riesgo operativo.
+5. Agente 4 calcula score final y decisión.
+6. Persistencia en SQL.
+7. Registro en auditoría.
+8. Actualización de métricas.
+
+---
+
+# 12. Beneficios del Enfoque
+
+- Centralización y consistencia vía SQL.
+- Modularidad clara.
+- Escalabilidad.
+- Auditabilidad total.
+- Control explícito de herramientas por agente.
+- Reducción progresiva de fraude.
+- Protección ante riesgo sanitario.
+
+---
+
+# 13. Conclusión
+
+El sistema propuesto combina:
+
+- Arquitectura multi‑agente especializada.
+- Persistencia estructurada en SQL.
+- Uso controlado de tools por agente.
+- Escalado seguro ante riesgo sanitario.
+- Trazabilidad completa de decisiones.
+
+Constituye una base sólida, escalable y técnicamente robusta para evolucionar hacia un sistema antifraude inteligente y automatizado con supervisión humana estratégica.

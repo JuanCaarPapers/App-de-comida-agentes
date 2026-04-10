@@ -22,6 +22,10 @@ class User(Base):
     total_claims: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     trust_score_current: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     fraud_flag: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # Auth fields
+    email: Mapped[Optional[str]] = mapped_column(String(255), unique=True, nullable=True)
+    hashed_password: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    role: Mapped[str] = mapped_column(String(32), nullable=False, default="CLIENT", server_default="CLIENT")
 
 
 class Restaurant(Base):

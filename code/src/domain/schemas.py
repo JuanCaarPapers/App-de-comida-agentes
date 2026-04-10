@@ -5,8 +5,10 @@ from typing import Any, Optional
 
 from pydantic import BaseModel, Field
 
-from src.domain.enums import IncidentStatus
+from src.domain.enums import IncidentStatus, UserRole
 
+
+# ── Error ────────────────────────────────────────────────────────────────────
 
 class ApiError(BaseModel):
     code: str
@@ -18,13 +20,48 @@ class ErrorResponse(BaseModel):
     error: ApiError
 
 
+# ── Auth ─────────────────────────────────────────────────────────────────────
+
+class RegisterIn(BaseModel):
+    email: str
+    password: str
+    role: UserRole = UserRole.CLIENT
+
+
+class RegisterOut(BaseModel):
+    user_id: str
+    email: str
+    role: UserRole
+
+
+class TokenOut(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+
+
+# ── Users ─────────────────────────────────────────────────────────────────────
+
+class UserOut(BaseModel):
+    user_id: str
+    email: Optional[str]
+    role: str
+    account_status: Optional[str]
+    lifetime_value: float
+    total_orders: int
+    total_claims: int
+    trust_score_current: Optional[int]
+    fraud_flag: bool
+    created_at: datetime
+
+
+# ── Incidents ─────────────────────────────────────────────────────────────────
+
 class AttachmentIn(BaseModel):
     type: str
     url: str
 
 
 class IncidentCreateIn(BaseModel):
-    user_id: str
     order_id: str
     incident_type: str
     description: str
@@ -87,3 +124,14 @@ class IncidentListItemOut(BaseModel):
     incident_type: str
     status: IncidentStatus
     created_at: datetime
+
+
+# ── Audit ─────────────────────────────────────────────────────────────────────
+
+class AuditLogOut(BaseModel):
+    id: int
+    incident_id: str
+    agent_name: str
+    input_payload: str
+    output_payload: str
+    timestamp: datetime

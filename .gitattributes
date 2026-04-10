@@ -1,0 +1,50 @@
+# ──────────────────────────────────────────────────────────────────────────────
+# Git line-ending policy — ensures cross-platform consistency.
+#
+# Rule: text files that run inside Linux containers MUST use LF.
+# Git will convert to LF in the repo and on checkout regardless of the
+# developer's OS (Windows CRLF, macOS LF, etc.).
+# ──────────────────────────────────────────────────────────────────────────────
+
+# Default: auto-detect text files and normalise to LF in the repo
+* text=auto eol=lf
+
+# ── Shell scripts (run inside Docker/Linux) ───────────────────────────────────
+*.sh text eol=lf
+
+# ── Docker ────────────────────────────────────────────────────────────────────
+Dockerfile        text eol=lf
+Dockerfile.*      text eol=lf
+*.dockerfile      text eol=lf
+docker-compose*.yml text eol=lf
+.dockerignore     text eol=lf
+
+# ── Python ────────────────────────────────────────────────────────────────────
+*.py   text eol=lf
+*.pyi  text eol=lf
+*.cfg  text eol=lf
+*.ini  text eol=lf
+*.toml text eol=lf
+
+# ── Config / data ─────────────────────────────────────────────────────────────
+*.yml  text eol=lf
+*.yaml text eol=lf
+*.json text eol=lf
+*.sql  text eol=lf
+*.md   text eol=lf
+*.txt  text eol=lf
+*.env  text eol=lf
+*.env.example text eol=lf
+
+# ── Binary — never touch line endings ────────────────────────────────────────
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.pdf  binary
+*.zip  binary
+*.gz   binary
+*.tar  binary
+*.ico  binary
+*.woff binary
+*.woff2 binary

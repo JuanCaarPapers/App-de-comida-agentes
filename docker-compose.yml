@@ -9,5 +9,41 @@ services:
       - "5432:5432"
     volumes:
       - ntt_uber_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ntt_uber"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: .
+    # Port 8000 is intentionally NOT exposed to the host.
+    # All external traffic must go through the gateway on port 9000.
+    env_file:
+      - .env
+    environment:
+      # Overrides DATABASE_URL from .env to use the Docker service name
+      DATABASE_URL: postgresql+psycopg2://postgres:postgres@postgres:5432/ntt_uber
+    volumes:
+      # Mount source for hot reload
+      - ./code/src:/app/code/src
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  gateway:
+    build: ./gateway
+    ports:
+      - "9000:9000"
+    env_file:
+      - .env
+    environment:
+      AGENT_API_URL: http://api:8000
+    volumes:
+      # Mount source for hot reload
+      - ./gateway/src:/app/src
+    depends_on:
+      - api
+
 volumes:
   ntt_uber_pgdata:

@@ -32,6 +32,7 @@ class IncidentsRepo:
             incident_type=incident_type,
             description=description,
             status="CREATED",
+            health_risk_flag=False,
             created_at=datetime.utcnow(),
             updated_at=datetime.utcnow(),
         )

@@ -3,6 +3,12 @@ from __future__ import annotations
 from enum import StrEnum
 
 
+class UserRole(StrEnum):
+    CLIENT = "CLIENT"
+    COURIER = "COURIER"
+    RESTAURANT = "RESTAURANT"
+
+
 class IncidentStatus(StrEnum):
     CREATED = "CREATED"
     QUEUED = "QUEUED"

@@ -34,8 +34,8 @@ async function request(method, path, { json, form } = {}) {
 
 // ─── Auth ──────────────────────────────────────────────────────────────────
 export const auth = {
-  register: ({ email, password, full_name }) =>
-    request('POST', '/auth/register', { json: { email, password, full_name } }),
+  register: ({ email, password, full_name, role, restaurant_id }) =>
+    request('POST', '/auth/register', { json: { email, password, full_name, role, restaurant_id } }),
 
   login: ({ email, password }) =>
     request('POST', '/auth/token', {
@@ -50,6 +50,12 @@ export const orders = {
 
   getByUser: (userId) =>
     request('GET', `/users/${userId}/orders`),
+}
+
+// ─── Restaurant ────────────────────────────────────────────────────────────
+export const restaurant = {
+  getOrders: () =>
+    request('GET', '/restaurant/orders'),
 }
 
 // ─── Incidents ─────────────────────────────────────────────────────────────

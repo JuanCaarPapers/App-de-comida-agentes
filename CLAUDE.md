@@ -2,107 +2,127 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Development Setup
+## Service Topology
 
-**1. Start Postgres (required before anything else):**
-```bash
-docker compose up -d
+Three processes + one database, all wired in `docker-compose.yml`:
+
+```
+Frontend  :3000  (Vite dev server — not in Docker)
+    │  /gw/* proxy
+Gateway   :9000  (FastAPI BFF — gateway/)
+    │  http://api:8000
+Agent API :8000  (FastAPI — code/src/, NOT exposed to host in Docker)
+    │
+PostgreSQL :5432
 ```
 
-**2. Copy env file and configure:**
-```bash
-cp .env.example .env
-```
-Key variables: `DATABASE_URL`, `OPENAI_LLM_MODEL`, `PROJECT_ID`.
+The frontend never talks to the Agent API directly. All traffic goes through the Gateway. The Vite dev server proxies `/gw/*` → `localhost:9000` (configured in `frontend/vite.config.js`).
 
-**3. Run migrations (from repo root):**
+## Commands
+
+### Start everything (Docker)
 ```bash
-python -m alembic upgrade head
+docker compose up -d          # Postgres + Agent API + Gateway
+cd frontend && npm run dev     # Frontend (separate terminal, not in Docker)
 ```
 
-**4. Start the API (must run from `code/` directory — `src` package lives there):**
+### Backend (Agent API) — run locally without Docker
 ```bash
+# Must run from code/ so that the `src` package is resolvable
+source .venv/bin/activate
 cd code
 python -m uvicorn src.api.app:app --reload --port 8000
 ```
-- Swagger UI: http://127.0.0.1:8000/docs
 
-## Testing
-
-Run all tests from the **repo root**:
+### Gateway — run locally without Docker
 ```bash
-python -m pytest -q code
+source .venv/bin/activate
+cd gateway
+uvicorn src.main:app --reload --port 9000
 ```
 
-Run a single test file:
+### Migrations
 ```bash
-python -m pytest -q code/tests/test_agents.py
+# Generate after changing code/src/db/models.py (run from repo root)
+source .venv/bin/activate
+python -m alembic revision --autogenerate -m "describe change"
+python -m alembic upgrade head
+# Or inside Docker:
+docker compose exec api python -m alembic upgrade head
+```
+
+### Tests
+```bash
+# Backend — from repo root, venv active, no Docker/Postgres needed (uses SQLite)
+python -m pytest -q code/
+python -m pytest -q code/tests/test_api_incidents.py   # single file
+python -m pytest -q code/tests/test_agents.py::test_claim_analysis_agent_runs_and_returns_scores  # single test
+
+# Gateway — from repo root
+python -m pytest -q gateway/
+
+# Frontend — from frontend/
+npm run test:run    # single pass (CI)
+npm test            # watch mode
 ```
 
 ## Architecture
 
-This is a **multi-agent FastAPI backend** for evaluating food delivery incidents. The system analyzes claims and produces refund decisions using 4 specialist agents run sequentially.
-
-### Request Flow
-
-```
-POST /api/v1/incidents          → create incident (DB record)
-POST /api/v1/incidents/{id}/run → enqueue async job (ThreadPoolExecutor)
-GET  /api/v1/incidents/{id}/status  → poll status
-GET  /api/v1/incidents/{id}/result  → fetch decision when COMPLETED
-GET  /api/v1/users/{id}/incidents   → list user incidents
-```
-
 ### Agent Pipeline (`code/src/services/orchestrator.py`)
 
-The `Orchestrator.run_pipeline()` runs agents in order inside a background thread:
+`Orchestrator.run_pipeline()` runs inside a `ThreadPoolExecutor` background thread (one DB session per job). Order:
 
-1. **Agent 2 — ClaimAnalysisAgent**: detects health risk from description text; if `health_risk_flag=True`, status → `ESCALATED_HEALTH_PRIORITY` and pipeline stops.
-2. **Agent 1 — UserTrustAgent**: computes `user_trust_score` from user's order/claim history in DB.
-3. **Agent 3 — ContextRiskAgent**: computes `operational_risk_score` from restaurant data.
-4. **Agent 4 — ResolutionAgent**: computes `final_trust_score = 0.4*claim + 0.3*user_trust + 0.3*operational_risk`, then decides refund type (total/partial/escalate/manual).
+1. **ClaimAnalysisAgent** — keyword-based health risk detection + claim confidence score. If `health_risk_flag=True` → status `ESCALATED_HEALTH_PRIORITY`, pipeline stops.
+2. **UserTrustAgent** — computes `user_trust_score` from `users` table history.
+3. **ContextRiskAgent** — computes `operational_risk_score` from `restaurants` table.
+4. **ResolutionAgent** — `final_score = 0.4×claim + 0.3×user_trust + 0.3×operational_risk` → decision type (total_refund / partial_refund / escalate / manual_review).
 
-Each agent step updates `incidents.status`, writes scores to `incident_scores`, and logs to `audit_logs`. If any step throws, status → `FAILED`.
+Every step writes to `audit_logs` and updates `incidents.status`. Any exception → `FAILED`.
 
-### Key Layers
-
-| Layer | Path | Responsibility |
-|---|---|---|
-| API routers | `code/src/api/routers/` | HTTP contracts, request/response schemas |
-| Services | `code/src/services/` | `Orchestrator` (pipeline), `InProcessJobRunner` (threadpool) |
-| Agents | `code/src/agents/` | Each agent calls its tools and returns a typed dataclass result |
-| Tools | `code/src/tools/` | Pure functions / DB queries used by agents |
-| Repositories | `code/src/db/repositories/` | SQL access (`IncidentsRepo`, `AuditRepo`) |
-| Domain | `code/src/domain/` | Pydantic schemas (`schemas.py`) and enums (`enums.py`) |
-| DB models | `code/src/db/models.py` | SQLAlchemy ORM: `User`, `Order`, `Incident`, `IncidentScore`, `AuditLog`, `Restaurant` |
-
-### Incident Status Enum (`IncidentStatus`)
-
-`CREATED` → `QUEUED` → `PROCESSING_AGENT_2` → (if health risk) `ESCALATED_HEALTH_PRIORITY`  
-otherwise → `PROCESSING_AGENT_1` → `PROCESSING_AGENT_3` → `PROCESSING_AGENT_4` → `COMPLETED` | `FAILED`
-
-### Legacy Demo Router
-
-`/api/agent/*` (in `code/src/api/routers/agent_graph.py`) is a legacy LangGraph demo. Do not remove it or couple domain logic to it.
-
-### Background Jobs
-
-`InProcessJobRunner` (`code/src/services/jobs.py`) uses a `ThreadPoolExecutor`. Each job gets its own DB session. For production, this should be replaced with Redis + workers (Celery/RQ/Arq).
-
-## Conventions
-
-- **Routers → Services → Agents → Tools**: never skip layers (routers must not call agents directly).
-- **Every agent step must write to `audit_logs`** via `AuditRepo.add_log()`.
-- **Idempotence on `/run`**: re-calling run on an already-processing or completed incident returns the existing run without launching a new job.
-- Agents return frozen `@dataclass` results; tools are plain functions with typed inputs/outputs.
-- Pydantic v2 with explicit types throughout (`code/src/domain/schemas.py`).
-- The `src` package root is `code/src`; always run pytest and uvicorn from the correct directory (see above).
-
-## Migrations
-
-Generate a new migration after changing `code/src/db/models.py`:
-```bash
-python -m alembic revision --autogenerate -m "describe change"
-python -m alembic upgrade head
+**Status flow:**
 ```
-Alembic config is `alembic.ini` at repo root; migration scripts live in `code/src/db/migrations/versions/`.
+CREATED → QUEUED → PROCESSING_AGENT_2 → ESCALATED_HEALTH_PRIORITY (terminal)
+                              ↓
+               PROCESSING_AGENT_1 → PROCESSING_AGENT_3 → PROCESSING_AGENT_4 → COMPLETED | FAILED
+```
+
+### Backend layer rule
+
+`Routers → Services → Agents → Tools` — never skip layers. Routers call services/orchestrator, not agents directly. Tools are pure functions.
+
+### Gateway BFF (`gateway/src/`)
+
+Validates JWT locally (`gateway/src/auth.py` — no round-trip to Agent API), then proxies via `httpx.AsyncClient` (`gateway/src/clients/agent_client.py`). Two special endpoints beyond simple proxying:
+- `POST /gw/v1/incidents/submit` — creates + immediately runs in one call; returns `stream_url`.
+- `GET /gw/v1/incidents/{id}/stream` — SSE polling loop (`gateway/src/routers/stream.py`).
+
+The JWT secret is shared between Agent API (`code/src/api/deps.py`) and Gateway (`gateway/src/config.py`) via the `JWT_SECRET_KEY` env var.
+
+### Frontend (`frontend/src/`)
+
+- **Auth state**: `AuthProvider` in `context/AuthContext.jsx` is a React Context wrapping the whole app. `useAuth()` must be called inside it. There is also an old standalone `hooks/useAuth.js` — it is unused; do not import from it.
+- **API calls**: all go through `services/api.js`, which reads `ea_token` from `localStorage` and adds `Authorization: Bearer` headers. Login uses `URLSearchParams` (OAuth2 form), everything else uses JSON.
+- **Mock data**: browsing screens (Home, Buscar, Restaurante, Carrito) use `data/mockData.js`. Only auth and the claims flow hit the real backend.
+- **Routing**: 9 routes in `App.jsx`. `AuthProvider` wraps `CartProvider` wraps `BrowserRouter`.
+
+## Critical Schema Notes
+
+- `incidents.order_id` is a plain `String(64)` — **no FK to `orders`**. This was intentional (migration `18f40b05b025`): the demo frontend sends free-form order IDs that don't exist in the DB. Do not re-add the FK.
+- `Incident` ORM model has **no `order` relationship** to `Order`. Removing the FK made SQLAlchemy unable to infer the join; the relationship was removed. If you add it back you must provide an explicit `primaryjoin`.
+- `incidents.user_id` still has a FK → `users.user_id`.
+
+## Test Strategy
+
+- **Backend unit tests** use `DummyDB` / fake repos — no SQLAlchemy, no network.
+- **Backend integration tests** (`test_api_incidents.py`) use `TestClient` + in-memory SQLite with `StaticPool`. `InProcessJobRunner` is replaced with a sync runner so the full pipeline runs inside the test call.
+- **Gateway tests** mock `httpx.AsyncClient` via `AsyncMock`; see `gateway/tests/conftest.py`.
+- **Frontend tests** (Vitest + jsdom) mock `fetch` with `vi.stubGlobal` and mock context modules with `vi.mock`.
+
+## Key Env Variables
+
+| Variable | Where used |
+|---|---|
+| `DATABASE_URL` | Agent API + Alembic |
+| `JWT_SECRET_KEY` | Agent API + Gateway (must match) |
+| `AGENT_API_URL` | Gateway → Agent API URL (Docker: `http://api:8000`) |
+| `CORS_ORIGINS` | Gateway CORS allowlist (JSON array) |

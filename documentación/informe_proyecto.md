@@ -1,7 +1,10 @@
-# INFORME INICIAL DE PROYECTO
+# INFORME DE PROYECTO
 ## Sistema Multi-Agente para Evaluación Inteligente de Incidencias
-**Contexto:** App de gestión de pedidos de comida a domicilio  
+**Contexto:** App de gestión de pedidos de comida a domicilio — Editorial Appetition  
 **Arquitectura basada en agentes con persistencia en SQL**
+
+> **Nota:** Este documento es el informe de diseño original. El sistema está **completamente implementado**.  
+> Para la documentación actualizada de desarrollo, ver `README.md`. Para la guía de agentes y convenciones, ver `AGENTS.md`.
 
 ---
 
@@ -63,6 +66,9 @@ El sistema estará basado en:
 - total_claims
 - trust_score_current
 - fraud_flag
+- email (unique, nullable)
+- hashed_password (nullable)
+- role — CLIENT / COURIER / RESTAURANT (default: CLIENT)
 
 #### orders
 
@@ -78,22 +84,29 @@ El sistema estará basado en:
 #### incidents
 
 - incident_id (PK)
-- order_id (FK)
-- user_id (FK)
+- order_id (String — sin FK a orders; permite IDs externos/demo)
+- user_id (FK → users)
 - incident_type
 - description
 - created_at
 - health_risk_flag
 - status
+- run_id
+- updated_at
 
 #### incident_scores
 
-- incident_id (FK)
+- incident_id (FK → incidents, PK)
 - user_trust_score
 - claim_confidence_score
 - operational_risk_score
 - final_trust_score
 - model_version
+- policy_version
+- decision_type — total_refund / partial_refund / escalate / manual_review
+- refund_amount
+- currency
+- justification
 - created_at
 
 #### restaurants
@@ -242,3 +255,20 @@ health_risk_flag = true
 ## 13. Conclusión
 
 Sistema multi-agente con SQL, tools y control total de decisiones.
+
+---
+
+## 14. Estado de implementación (actualizado abril 2026)
+
+| Componente | Estado |
+|---|---|
+| Backend multi-agente (4 agentes + orquestador) | ✅ Implementado |
+| API REST FastAPI (incidents, users, auth) | ✅ Implementado |
+| Gateway BFF (FastAPI httpx + SSE) | ✅ Implementado |
+| Autenticación JWT + bcrypt + roles | ✅ Implementado |
+| Frontend React (9 rutas, design system) | ✅ Implementado |
+| Suite de tests (135 tests) | ✅ Implementado |
+| Infraestructura Docker Compose | ✅ Implementado |
+| Redis + workers en producción | ⏳ Pendiente |
+| Panel de administración | ⏳ Pendiente |
+| Endpoint pedidos (`POST /orders`) | ⏳ Pendiente |

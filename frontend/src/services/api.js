@@ -43,6 +43,15 @@ export const auth = {
     }),
 }
 
+// ─── Orders ────────────────────────────────────────────────────────────────
+export const orders = {
+  create: ({ restaurant_id, order_value }) =>
+    request('POST', '/users/me/orders', { json: { restaurant_id, order_value } }),
+
+  getByUser: (userId) =>
+    request('GET', `/users/${userId}/orders`),
+}
+
 // ─── Incidents ─────────────────────────────────────────────────────────────
 export const incidents = {
   submit: ({ order_id, description, category }) =>
@@ -50,8 +59,7 @@ export const incidents = {
       json: {
         order_id,
         description,
-        incident_type: category,   // backend uses incident_type
-        user_id: localStorage.getItem('ea_user_id') || 'u_000001',
+        incident_type: category,
       },
     }),
 

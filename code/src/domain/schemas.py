@@ -37,6 +37,7 @@ class RegisterOut(BaseModel):
 class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"
+    user_id: str
 
 
 # ── Users ─────────────────────────────────────────────────────────────────────
@@ -52,6 +53,21 @@ class UserOut(BaseModel):
     trust_score_current: Optional[int]
     fraud_flag: bool
     created_at: datetime
+
+
+# ── Orders ───────────────────────────────────────────────────────────────────
+
+class OrderCreateIn(BaseModel):
+    restaurant_id: Optional[str] = None
+    order_value: float
+
+
+class OrderOut(BaseModel):
+    order_id: str
+    restaurant_id: Optional[str]
+    order_value: float
+    delivery_timestamp: Optional[datetime]
+    status: Optional[str]
 
 
 # ── Incidents ─────────────────────────────────────────────────────────────────

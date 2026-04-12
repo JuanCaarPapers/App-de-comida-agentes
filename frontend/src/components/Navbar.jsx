@@ -44,6 +44,7 @@ export default function Navbar() {
           {[
             { to: '/', label: 'Inicio' },
             { to: '/buscar', label: 'Explorar' },
+            ...(user ? [{ to: '/pedidos', label: 'Mis pedidos' }] : []),
           ].map(({ to, label }) => (
             <NavLink
               key={to}

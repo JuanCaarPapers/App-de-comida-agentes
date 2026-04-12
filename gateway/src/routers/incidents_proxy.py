@@ -7,11 +7,18 @@ from ..clients.agent_client import get_client, proxy
 router = APIRouter(prefix="/gw/v1", tags=["incidents"])
 
 
+def _safe_json(resp):
+    try:
+        return resp.json()
+    except Exception:
+        return {"detail": resp.text or f"HTTP {resp.status_code}"}
+
+
 def _raise_if_error(resp, expected: int | None = None):
     if expected and resp.status_code != expected:
-        raise HTTPException(status_code=resp.status_code, detail=resp.json())
+        raise HTTPException(status_code=resp.status_code, detail=_safe_json(resp))
     if resp.status_code >= 400:
-        raise HTTPException(status_code=resp.status_code, detail=resp.json())
+        raise HTTPException(status_code=resp.status_code, detail=_safe_json(resp))
 
 
 # ── Individual incident routes ────────────────────────────────────────────────
@@ -71,6 +78,27 @@ async def user_incidents(
     claims: UserClaims = Depends(get_current_user_claims),
 ):
     resp = await proxy("GET", f"/api/v1/users/{user_id}/incidents", bearer_token=claims.raw_token)
+    _raise_if_error(resp)
+    return resp.json()
+
+
+@router.post("/users/me/orders", status_code=201)
+async def create_order(
+    request: Request,
+    claims: UserClaims = Depends(get_current_user_claims),
+):
+    body = await request.json()
+    resp = await proxy("POST", "/api/v1/users/me/orders", bearer_token=claims.raw_token, json=body)
+    _raise_if_error(resp)
+    return JSONResponse(content=resp.json(), status_code=resp.status_code)
+
+
+@router.get("/users/{user_id}/orders")
+async def user_orders(
+    user_id: str,
+    claims: UserClaims = Depends(get_current_user_claims),
+):
+    resp = await proxy("GET", f"/api/v1/users/{user_id}/orders", bearer_token=claims.raw_token)
     _raise_if_error(resp)
     return resp.json()
 

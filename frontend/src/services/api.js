@@ -1,0 +1,63 @@
+const BASE = '/gw/v1'
+
+function getToken() {
+  return localStorage.getItem('ea_token')
+}
+
+function authHeaders() {
+  const token = getToken()
+  return token ? { Authorization: `Bearer ${token}` } : {}
+}
+
+async function request(method, path, { json, form } = {}) {
+  const headers = { ...authHeaders() }
+  let body
+
+  if (json) {
+    headers['Content-Type'] = 'application/json'
+    body = JSON.stringify(json)
+  } else if (form) {
+    // URLSearchParams for OAuth2 form submissions
+    body = new URLSearchParams(form)
+    // Content-Type set automatically by browser for URLSearchParams
+  }
+
+  const res = await fetch(`${BASE}${path}`, { method, headers, body })
+  const data = await res.json().catch(() => ({}))
+
+  if (!res.ok) {
+    const msg = data?.detail?.msg || data?.detail || data?.message || `HTTP ${res.status}`
+    throw new Error(Array.isArray(msg) ? msg.map(e => e.msg).join(', ') : String(msg))
+  }
+  return data
+}
+
+// ─── Auth ──────────────────────────────────────────────────────────────────
+export const auth = {
+  register: ({ email, password, full_name }) =>
+    request('POST', '/auth/register', { json: { email, password, full_name } }),
+
+  login: ({ email, password }) =>
+    request('POST', '/auth/token', {
+      form: { username: email, password, grant_type: 'password' },
+    }),
+}
+
+// ─── Incidents ─────────────────────────────────────────────────────────────
+export const incidents = {
+  submit: ({ order_id, description, category }) =>
+    request('POST', '/incidents/submit', {
+      json: {
+        order_id,
+        description,
+        incident_type: category,   // backend uses incident_type
+        user_id: localStorage.getItem('ea_user_id') || 'u_000001',
+      },
+    }),
+
+  status: (incidentId) =>
+    request('GET', `/incidents/${incidentId}/status`),
+
+  result: (incidentId) =>
+    request('GET', `/incidents/${incidentId}/result`),
+}

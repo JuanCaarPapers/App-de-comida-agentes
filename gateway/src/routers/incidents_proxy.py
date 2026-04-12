@@ -103,6 +103,17 @@ async def user_orders(
     return resp.json()
 
 
+# ── Restaurant panel ─────────────────────────────────────────────────────────
+
+@router.get("/restaurant/orders")
+async def restaurant_orders(
+    claims: UserClaims = Depends(get_current_user_claims),
+):
+    resp = await proxy("GET", "/api/v1/restaurant/orders", bearer_token=claims.raw_token)
+    _raise_if_error(resp)
+    return resp.json()
+
+
 # ── Combined convenience endpoint ────────────────────────────────────────────
 
 @router.post("/incidents/submit", status_code=201)

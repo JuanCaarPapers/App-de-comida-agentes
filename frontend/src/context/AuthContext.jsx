@@ -45,7 +45,13 @@ export function AuthProvider({ children }) {
     setError(null)
     try {
       const data     = await auth.login({ email, password })
-      const userData = { email, token: data.access_token, user_id: data.user_id }
+      const userData = {
+        email,
+        token: data.access_token,
+        user_id: data.user_id,
+        role: data.role,
+        restaurant_id: data.restaurant_id ?? null,
+      }
       localStorage.setItem('ea_token', data.access_token)
       localStorage.setItem('ea_user_id', data.user_id)
       localStorage.setItem('ea_user', JSON.stringify(userData))
@@ -59,18 +65,26 @@ export function AuthProvider({ children }) {
     }
   }
 
-  async function register(email, password, fullName) {
+  async function register(email, password, fullName, role = 'CLIENT', restaurantId = null) {
     setLoading(true)
     setError(null)
     try {
-      const registerData = await auth.register({ email, password, full_name: fullName })
-      const tokenData    = await auth.login({ email, password })
-      const userId       = tokenData.user_id || registerData.user_id || extractUserId(tokenData.access_token)
-      const userData     = {
+      const registerData = await auth.register({
+        email,
+        password,
+        full_name: fullName,
+        role,
+        restaurant_id: restaurantId,
+      })
+      const tokenData = await auth.login({ email, password })
+      const userId = tokenData.user_id || registerData.user_id || extractUserId(tokenData.access_token)
+      const userData = {
         email,
         full_name: fullName,
-        user_id:   userId,
-        token:     tokenData.access_token,
+        user_id: userId,
+        token: tokenData.access_token,
+        role: tokenData.role || role,
+        restaurant_id: tokenData.restaurant_id ?? restaurantId ?? null,
       }
       localStorage.setItem('ea_token', tokenData.access_token)
       localStorage.setItem('ea_user_id', userId)

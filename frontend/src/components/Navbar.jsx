@@ -44,7 +44,8 @@ export default function Navbar() {
           {[
             { to: '/', label: 'Inicio' },
             { to: '/buscar', label: 'Explorar' },
-            ...(user ? [{ to: '/pedidos', label: 'Mis pedidos' }] : []),
+            ...(user && user.role !== 'RESTAURANT' ? [{ to: '/pedidos', label: 'Mis pedidos' }] : []),
+            ...(user?.role === 'RESTAURANT' ? [{ to: '/panel-restaurante', label: 'Mi restaurante' }] : []),
           ].map(({ to, label }) => (
             <NavLink
               key={to}

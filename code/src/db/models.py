@@ -26,6 +26,7 @@ class User(Base):
     email: Mapped[Optional[str]] = mapped_column(String(255), unique=True, nullable=True)
     hashed_password: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     role: Mapped[str] = mapped_column(String(32), nullable=False, default="CLIENT", server_default="CLIENT")
+    restaurant_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
 
 
 class Restaurant(Base):

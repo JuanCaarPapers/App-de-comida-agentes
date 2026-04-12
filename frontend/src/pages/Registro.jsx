@@ -1,14 +1,17 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { restaurants } from '../data/mockData'
 
 export default function Registro() {
   const { register, loading, error, clearError } = useAuth()
   const navigate = useNavigate()
-  const [fullName, setFullName] = useState('')
-  const [email, setEmail]       = useState('')
-  const [password, setPassword] = useState('')
-  const [confirm, setConfirm]   = useState('')
+  const [fullName, setFullName]     = useState('')
+  const [email, setEmail]           = useState('')
+  const [password, setPassword]     = useState('')
+  const [confirm, setConfirm]       = useState('')
+  const [role, setRole]             = useState('CLIENT')
+  const [restaurantId, setRestaurantId] = useState('')
   const [localError, setLocalError] = useState('')
 
   async function handleSubmit(e) {
@@ -22,8 +25,18 @@ export default function Registro() {
       setLocalError('La contraseña debe tener al menos 8 caracteres.')
       return
     }
-    const ok = await register(email, password, fullName)
-    if (ok) navigate('/')
+    if (role === 'RESTAURANT' && !restaurantId) {
+      setLocalError('Debes seleccionar un restaurante.')
+      return
+    }
+    const ok = await register(
+      email,
+      password,
+      fullName,
+      role,
+      role === 'RESTAURANT' ? restaurantId : null,
+    )
+    if (ok) navigate(role === 'RESTAURANT' ? '/panel-restaurante' : '/')
   }
 
   const displayError = localError || error
@@ -59,6 +72,53 @@ export default function Registro() {
                 >
                   ✕
                 </button>
+              </div>
+            )}
+
+            {/* Account type */}
+            <div>
+              <label className="block text-xs font-display font-semibold text-on-surface-variant uppercase tracking-wider mb-2">
+                Tipo de cuenta
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                {[
+                  { value: 'CLIENT',     label: 'Cliente',          emoji: '🍽️' },
+                  { value: 'RESTAURANT', label: 'Restaurante',      emoji: '🏪' },
+                ].map(opt => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setRole(opt.value)}
+                    className={`flex items-center gap-2 p-3 rounded-xl text-left transition-all duration-200 ${
+                      role === opt.value
+                        ? 'bg-surface-container ring-2 ring-primary text-on-surface'
+                        : 'bg-surface-container-high text-on-surface-variant hover:bg-surface-container'
+                    }`}
+                  >
+                    <span className="text-xl">{opt.emoji}</span>
+                    <span className="font-display font-semibold text-sm">{opt.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Restaurant selector (only for RESTAURANT role) */}
+            {role === 'RESTAURANT' && (
+              <div>
+                <label className="block text-xs font-display font-semibold text-on-surface-variant uppercase tracking-wider mb-2">
+                  Selecciona tu restaurante
+                </label>
+                <select
+                  value={restaurantId}
+                  onChange={e => setRestaurantId(e.target.value)}
+                  className="input-field"
+                  required
+                >
+                  <option value="">— Elige un restaurante —</option>
+                  {restaurants.map(r => (
+                    <option key={r.id} value={r.id}>{r.name}</option>
+                  ))}
+                </select>
               </div>
             )}
 

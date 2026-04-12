@@ -1,6 +1,6 @@
-# Sistema Multi-Agente de Evaluación de Incidencias — App de Comida a Domicilio
+# Editorial Appetition — Plataforma de Delivery Premium con Resolución de Reclamaciones por IA
 
-Backend inteligente para la evaluación y resolución automática de reclamaciones en una plataforma de comida a domicilio (estilo Glovo / UberEats / Deliveroo). El sistema analiza cada incidencia a través de un pipeline de **4 agentes especializados** que colaboran para emitir una decisión de reembolso objetiva, auditable y reproducible.
+Aplicación fullstack de comida a domicilio con **backend multi-agente** y **frontend editorial premium**. El sistema analiza cada reclamación a través de un pipeline de **4 agentes especializados** que emiten una decisión de reembolso objetiva, auditable y reproducible en segundos.
 
 ---
 
@@ -8,37 +8,40 @@ Backend inteligente para la evaluación y resolución automática de reclamacion
 
 1. [Visión general](#visión-general)
 2. [Arquitectura](#arquitectura)
-3. [Pipeline de agentes](#pipeline-de-agentes)
-4. [API — Endpoints](#api--endpoints)
-5. [Autenticación y roles](#autenticación-y-roles)
-6. [Primera puesta en marcha](#primera-puesta-en-marcha)
-7. [Despliegue (Docker)](#despliegue-docker)
-8. [Tests — cómo ejecutarlos y cómo funcionan](#tests--cómo-ejecutarlos-y-cómo-funcionan)
-9. [Estructura del proyecto](#estructura-del-proyecto)
-10. [Variables de entorno](#variables-de-entorno)
+3. [Frontend — Editorial Appetition](#frontend--editorial-appetition)
+4. [Pipeline de agentes](#pipeline-de-agentes)
+5. [API — Endpoints](#api--endpoints)
+6. [Autenticación y roles](#autenticación-y-roles)
+7. [Primera puesta en marcha](#primera-puesta-en-marcha)
+8. [Despliegue (Docker)](#despliegue-docker)
+9. [Tests — cómo ejecutarlos y cómo funcionan](#tests--cómo-ejecutarlos-y-cómo-funcionan)
+10. [Estructura del proyecto](#estructura-del-proyecto)
+11. [Variables de entorno](#variables-de-entorno)
 
 ---
 
 ## Visión general
 
-| Campo | Detalle |
+| Capa | Tecnología |
 |---|---|
-| **Framework** | FastAPI + Uvicorn |
+| **Frontend** | Vite + React 18 + React Router v6 + Tailwind CSS — puerto 3000 |
+| **Gateway BFF** | FastAPI + httpx — único puerto público (9000) |
+| **Agent API** | FastAPI + Uvicorn — interno, puerto 8000 |
 | **Base de datos** | PostgreSQL 16 (SQLAlchemy 2.0 ORM + Alembic) |
-| **Autenticación** | JWT Bearer (PyJWT + bcrypt) |
+| **Autenticación** | JWT Bearer (PyJWT + bcrypt) — compartido entre Gateway y API |
 | **Agentes** | 4 agentes deterministas (MVP) — extensibles a LLM |
 | **Jobs asíncronos** | `ThreadPoolExecutor` en proceso (MVP) |
 | **Tests** | pytest, SQLite en memoria, 64 tests |
-| **Infraestructura** | Docker Compose (Postgres + API interna + Gateway BFF en puerto 9000) |
+| **Infraestructura** | Docker Compose (Postgres + Agent API + Gateway BFF) |
 
 ---
 
 ## Arquitectura
 
 ```
-React / Next.js Frontend
+Editorial Appetition — React + Vite Frontend  :3000
          │
-         ▼  :9000 (único puerto público)
+         ▼  /gw/* proxy → :9000 (único puerto público)
 ┌────────────────────────────────────────────────┐
 │              Gateway BFF  :9000                 │
 │                                                │
@@ -110,6 +113,47 @@ GET /incidents/{id}/status  → polling de estado
 GET /incidents/{id}/result  → decisión + scores + explicaciones
 GET /incidents/{id}/audit-logs → trazabilidad completa
 ```
+
+---
+
+## Frontend — Editorial Appetition
+
+Interfaz premium de delivery construida sobre el Design System **"Editorial Appetition"** — estética de galería culinaria de alta gama. Sin librerías de componentes externas; todo implementado con Tailwind CSS puro.
+
+### Pantallas
+
+| Ruta | Descripción | Datos |
+|---|---|---|
+| `/` | Inicio — hero, Dish Spotlight, categorías, restaurantes | Mock |
+| `/buscar` | Búsqueda con sidebar de filtros (cocina, rating, fee) | Mock |
+| `/restaurante/:id` | Menú del restaurante con sidebar de categorías y carrito | Mock |
+| `/carrito` | Resumen del pedido y checkout | Estado local |
+| `/login` y `/registro` | Autenticación conectada al backend real | Backend |
+| `/reclamaciones/nueva` | Formulario de reclamación (wizard 3 pasos) | Backend |
+| `/reclamaciones/:id/estado` | Pipeline en tiempo real con polling cada 2 s | Backend |
+| `/reclamaciones/:id/resolucion` | Resolución final con score bars y justificación | Backend |
+
+### Design System — tokens principales
+
+| Token | Hex | Uso |
+|---|---|---|
+| `primary` | `#a83100` | CTAs, texto activo, gradiente inicio |
+| `primary-container` | `#ff784d` | Gradiente fin, hover states |
+| `background` / `surface` | `#fff4f3` | Canvas de página (crema cálida) |
+| `on-surface` | `#4e2120` | Todo el texto (nunca `#000`) |
+| `secondary` | `#176a21` | Estados "aprobado", tags saludables |
+| `secondary-container` | `#9df197` | Chips de selección |
+
+### Arrancar el frontend
+
+```bash
+cd frontend
+npm install
+npm run dev      # → http://localhost:3000
+```
+
+> El servidor de desarrollo proxea automáticamente `/gw/*` → `http://localhost:9000`.  
+> Requiere que el backend esté levantado (`docker compose up -d`).
 
 ---
 
@@ -397,7 +441,18 @@ Esto hace automáticamente:
 - Arranca el **Agent API** con hot-reload (interno, puerto 8000 no expuesto al host).
 - Construye y arranca el **Gateway BFF** con hot-reload en el puerto **9000**.
 
-### 4. Verificar que todo funciona
+### 4. Arrancar el frontend
+
+```bash
+cd frontend
+npm install
+npm run dev
+# → http://localhost:3000
+```
+
+> El proxy Vite redirige `/gw/*` al Gateway en `localhost:9000` automáticamente.
+
+### 5. Verificar que todo funciona
 
 ```bash
 # Gateway (único punto de entrada externo)
@@ -410,7 +465,7 @@ Abre el Swagger UI del Gateway: **http://localhost:9000/docs**
 > El puerto 8000 (Agent API) **no** es accesible desde el host en Docker.  
 > Para desarrollo local sin Docker, el Agent API sí está en `http://localhost:8000`.
 
-### 5. (Opcional) Cargar datos de prueba sintéticos
+### 6. (Opcional) Cargar datos de prueba sintéticos
 
 ```bash
 # Desde la raíz del repo, con la BBDD levantada:
@@ -418,7 +473,7 @@ cat code/db_seed_synthetic.sql | docker exec -i app-de-comida-agentes-postgres-1
   psql -U postgres -d ntt_uber
 ```
 
-### 6. Crear tu primer usuario y probar el Gateway
+### 7. Crear tu primer usuario y probar el Gateway
 
 ```bash
 # Registrar usuario CLIENT
@@ -614,6 +669,20 @@ Tests end-to-end usando `TestClient` de FastAPI con **SQLite en memoria** (sin P
 ├── alembic.ini                 # Configuración de Alembic
 ├── .env                        # Variables de entorno (no commitear en prod)
 ├── .venv/                      # Entorno virtual Python (local)
+├── stitch-report-*.md          # Informe de diseño del frontend (Stitch)
+│
+├── frontend/                   # React + Vite — puerto 3000
+│   ├── package.json
+│   ├── tailwind.config.js      # Tokens del Design System "Editorial Appetition"
+│   ├── vite.config.js          # Proxy /gw/* → localhost:9000
+│   └── src/
+│       ├── context/CartContext.jsx
+│       ├── hooks/              # useAuth, usePolling
+│       ├── services/api.js     # Fetch wrapper con JWT Bearer
+│       ├── data/mockData.js    # Restaurantes, platos y categorías de demo
+│       ├── components/         # Navbar, RestaurantCard, DishSpotlight, PipelineTracker
+│       └── pages/              # Home, Buscar, Restaurante, Carrito, Login, Registro,
+│                               # ReclamacionNueva, ReclamacionEstado, ReclamacionResolucion
 │
 ├── gateway/                    # BFF Gateway (puerto 9000)
 │   ├── Dockerfile

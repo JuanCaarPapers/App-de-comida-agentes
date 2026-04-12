@@ -68,4 +68,4 @@ def login(
             headers={"WWW-Authenticate": "Bearer"},
         )
     token = create_access_token(user_id=user.user_id, role=user.role)
-    return TokenOut(access_token=token, token_type="bearer")
+    return TokenOut(access_token=token, token_type="bearer", user_id=user.user_id)

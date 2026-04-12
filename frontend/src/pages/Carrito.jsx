@@ -1,12 +1,19 @@
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useCart } from '../context/CartContext'
+import { useAuth } from '../context/AuthContext'
+import { orders } from '../services/api'
+import { saveOrder } from '../data/ordersStore'
 
 const DELIVERY_FEE = 1.50
 const SERVICE_FEE  = 0.75
 
 export default function Carrito() {
-  const { items, total, restaurantName, dispatch } = useCart()
+  const { items, total, restaurantName, restaurantId, dispatch } = useCart()
+  const { user } = useAuth()
   const navigate = useNavigate()
+  const [confirming, setConfirming] = useState(false)
+  const [error, setError] = useState(null)
 
   if (items.length === 0) {
     return (
@@ -25,9 +32,30 @@ export default function Carrito() {
 
   const grandTotal = total + DELIVERY_FEE + SERVICE_FEE
 
-  function handleConfirm() {
-    dispatch({ type: 'CLEAR' })
-    navigate('/reclamaciones/nueva')
+  async function handleConfirm() {
+    const userId = user?.user_id || localStorage.getItem('ea_user_id')
+    if (!userId) {
+      setError('Debes iniciar sesión para confirmar el pedido.')
+      return
+    }
+    setConfirming(true)
+    setError(null)
+    try {
+      const newOrder = await orders.create({
+        restaurant_id: restaurantId,
+        order_value: total + DELIVERY_FEE + SERVICE_FEE,
+      })
+      saveOrder(userId, {
+        ...newOrder,
+        restaurant_id: restaurantId,
+        order_value: total + DELIVERY_FEE + SERVICE_FEE,
+      })
+      dispatch({ type: 'CLEAR' })
+      navigate('/pedidos')
+    } catch (err) {
+      setError('No se pudo registrar el pedido. Inicia sesión e inténtalo de nuevo.')
+      setConfirming(false)
+    }
   }
 
   return (
@@ -147,11 +175,25 @@ export default function Carrito() {
               </div>
 
               {/* Confirm */}
-              <button onClick={handleConfirm} className="btn-primary w-full py-4 text-base">
-                Confirmar pedido
+              {error && (
+                <p className="text-xs font-body text-error bg-error-container/20 rounded-xl px-3 py-2">{error}</p>
+              )}
+              <button
+                onClick={handleConfirm}
+                disabled={confirming}
+                className="btn-primary w-full py-4 text-base"
+              >
+                {confirming ? (
+                  <span className="flex items-center justify-center gap-2">
+                    <span className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+                    Procesando...
+                  </span>
+                ) : (
+                  'Confirmar pedido'
+                )}
               </button>
               <p className="text-xs font-body text-on-surface-variant text-center leading-relaxed">
-                Al confirmar, accederás al formulario de reclamación si algo sale mal.
+                Tu pedido quedará registrado en tu historial.
               </p>
             </div>
           </div>

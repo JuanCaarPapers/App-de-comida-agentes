@@ -12,6 +12,7 @@ import Registro             from './pages/Registro'
 import ReclamacionNueva     from './pages/ReclamacionNueva'
 import ReclamacionEstado    from './pages/ReclamacionEstado'
 import ReclamacionResolucion from './pages/ReclamacionResolucion'
+import Pedidos              from './pages/Pedidos'
 
 export default function App() {
   return (
@@ -26,6 +27,7 @@ export default function App() {
           <Route path="/carrito"                           element={<Carrito />} />
           <Route path="/login"                             element={<Login />} />
           <Route path="/registro"                          element={<Registro />} />
+          <Route path="/pedidos"                           element={<Pedidos />} />
           <Route path="/reclamaciones/nueva"               element={<ReclamacionNueva />} />
           <Route path="/reclamaciones/:id/estado"          element={<ReclamacionEstado />} />
           <Route path="/reclamaciones/:id/resolucion"      element={<ReclamacionResolucion />} />

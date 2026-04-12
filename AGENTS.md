@@ -1,15 +1,28 @@
 # AGENTS.md — Backend multi‑agente (incidencias pedidos comida) + guía frontend
 > Documento de referencia para humanos y agentes (LLM) para implementar el backend de evaluación inteligente de incidencias en una app de comida a domicilio, **pensando desde el inicio en la integración con frontend**.
 
-## Importante Todo lo relaccionado con el codigo esta en /C:\Users\usuario\Projects\App de comida agentes\code incluyendo src, test...
+## Importante Todo lo relacionado con el código está en `/code` (incluyendo `src/`, `tests/`). El gateway BFF está en `/gateway/`. El frontend React está en `/frontend/`.
 
-## 0) TL;DR (qué construir primero)
-**MVP (iteración 1)**
-1. **DB Postgres + migraciones** (Alembic) + modelos SQL.
-2. **API Incidencias** (crear incidencia, arrancar análisis, polling de estado, resultado).
-3. **Orquestador** del pipeline (Agente 2 → (si no sanitario) Agente 1 → Agente 3 → Agente 4).
-4. **Auditoría** por agente (input/output) + versionado de modelo/política.
-5. **Contratos estables para frontend** (estados, responses, errores, paginación).
+## 0) Estado actual de implementación
+
+**Iteración 1 (MVP) — ✅ COMPLETADA**
+1. ✅ DB Postgres + migraciones Alembic + modelos SQL.
+2. ✅ API Incidencias (crear, run, status, result, audit-logs).
+3. ✅ Orquestador pipeline (Agente 2 → Agente 1 → Agente 3 → Agente 4).
+4. ✅ Auditoría por agente + versionado.
+5. ✅ Contratos API estables + Gateway BFF.
+
+**Iteración 2 — ✅ COMPLETADA**
+- ✅ Auth real (JWT Bearer + bcrypt, roles CLIENT/COURIER/RESTAURANT).
+- ✅ SSE streaming en tiempo real (`/gw/v1/incidents/{id}/stream`).
+- ✅ Frontend completo (Vite + React 18 + Tailwind, design system "Editorial Appetition").
+- ✅ Gateway BFF (FastAPI httpx proxy, CORS, JWT local validation).
+
+**Pendiente (Iteración 3)**
+- Redis + workers (reemplazar ThreadPoolExecutor).
+- Panel admin con métricas y revisión humana.
+- Mejoras LLM para clasificación y detección de fraude.
+- Endpoint `POST /api/v1/orders` + flujo carrito → pedido real.
 
 ---
 
@@ -90,9 +103,11 @@ El análisis debe ejecutarse **asíncrono** para UX:
 - MVP: background en proceso (executor) o cola simple.
 - Producción: Redis + worker (RQ/Celery/Arq) + idempotencia.
 
-### 5.4 Testing
-- Unit tests de funciones deterministas (scores).
-- Integration tests de endpoints (create → run → status/result).
+### 5.4 Testing — estado actual
+- ✅ 65 tests backend (pytest, SQLite en memoria): tools, agentes, orquestador, repos, API end-to-end.
+- ✅ 39 tests gateway (pytest): JWT unit, auth proxy, incidents proxy, SSE streaming.
+- ✅ 31 tests frontend (Vitest + @testing-library/react): api.js, AuthContext, Navbar.
+- Total: **135 tests, todos pasando**.
 
 ---
 
@@ -218,16 +233,20 @@ Formato recomendado:
 Tablas:
 - `users`
   - `user_id (PK)`, `created_at`, `account_status`, `lifetime_value`,
-    `total_orders`, `total_claims`, `trust_score_current`, `fraud_flag`
+    `total_orders`, `total_claims`, `trust_score_current`, `fraud_flag`,
+    `email (unique)`, `hashed_password`, `role` (CLIENT/COURIER/RESTAURANT)
 - `orders`
   - `order_id (PK)`, `user_id (FK)`, `restaurant_id`, `courier_id`,
     `order_value`, `delivery_timestamp`, `delivery_delay_minutes`, `status`
 - `incidents`
-  - `incident_id (PK)`, `order_id (FK)`, `user_id (FK)`, `incident_type`,
-    `description`, `created_at`, `health_risk_flag`, `status`
+  - `incident_id (PK)`, `order_id (String — sin FK)`, `user_id (FK → users)`, `incident_type`,
+    `description`, `created_at`, `health_risk_flag`, `status`, `run_id`, `updated_at`
+  - Nota: `order_id` es un String libre sin FK a `orders`. Esto permite crear incidencias
+    con IDs de pedido externos o de demo sin requerir que el pedido exista en la DB.
 - `incident_scores`
   - `incident_id (FK, unique)`, `user_trust_score`, `claim_confidence_score`,
-    `operational_risk_score`, `final_trust_score`, `model_version`, `policy_version`, `created_at`
+    `operational_risk_score`, `final_trust_score`, `model_version`, `policy_version`,
+    `decision_type`, `refund_amount`, `currency`, `justification`, `created_at`
 - `restaurants`
   - `restaurant_id (PK)`, `incident_rate_30d`, `avg_rating`, `operational_risk_index`
 - `audit_logs`
@@ -359,22 +378,26 @@ Notas:
 ---
 
 ## 10) Implementación incremental (iteraciones)
-### Iteración 1 (MVP real)
-- DB + modelos + migraciones
-- Router `incidents`
-- Orquestador + agentes (con scoring básico determinista donde aplique)
-- Auditoría
+### Iteración 1 (MVP real) — ✅ HECHA
+- DB + modelos + migraciones (Alembic)
+- Router `incidents` + `users` + `auth`
+- Orquestador + 4 agentes deterministas
+- Auditoría completa
 - Polling status/result
 
-### Iteración 2
-- Auth real (JWT + roles admin)
-- Redis + workers
-- SSE para updates en tiempo real
-- Courier performance table + cálculo de riesgo más fino
+### Iteración 2 — ✅ HECHA
+- Auth real (JWT Bearer + bcrypt, roles CLIENT/COURIER/RESTAURANT)
+- SSE para updates en tiempo real (`/gw/v1/incidents/{id}/stream`)
+- Gateway BFF (FastAPI httpx, CORS, validación JWT local)
+- Frontend React completo (Vite + Tailwind, 9 rutas, design system "Editorial Appetition")
+- Suite de tests completa (135 tests)
 
-### Iteración 3
+### Iteración 3 — Pendiente
+- Redis + workers (reemplazar ThreadPoolExecutor)
+- Courier performance table + cálculo de riesgo más fino
 - Mejoras LLM: clasificación de tipos, extracción de entidades, detección de fraude
 - Panel admin (auditoría, métricas, revisión humana)
+- `POST /api/v1/orders` + flujo carrito → pedido real
 
 ---
 

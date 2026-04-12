@@ -338,6 +338,27 @@ def test_run_idempotent_when_completed(client, seed_data):
     assert run2.json()["status"] == "COMPLETED"
 
 
+def test_create_incident_with_arbitrary_order_id(client):
+    """
+    After removing the FK constraint on incidents.order_id,
+    creating an incident with an order_id that does NOT exist in the
+    orders table must succeed (no IntegrityError).
+    """
+    token = _register_and_login(client, "fk@test.com", "pw", "CLIENT")
+    r = client.post(
+        "/api/v1/incidents",
+        json={
+            "order_id": "nonexistent_order_xyz",  # not seeded in DB
+            "incident_type": "MISSING_ITEMS",
+            "description": "Faltan productos del pedido",
+        },
+        headers=_auth_headers(token),
+    )
+    assert r.status_code == 201
+    assert r.json()["incident_id"].startswith("i_")
+    assert r.json()["status"] == "CREATED"
+
+
 def test_list_user_incidents(client, seed_data):
     token = _register_and_login(client, "list@test.com", "pw", "CLIENT")
     headers = _auth_headers(token)

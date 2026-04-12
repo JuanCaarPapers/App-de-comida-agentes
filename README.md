@@ -1,6 +1,6 @@
-# Sistema Multi-Agente de Evaluación de Incidencias — App de Comida a Domicilio
+# Editorial Appetition — Plataforma de Delivery Premium con Resolución de Reclamaciones por IA
 
-Backend inteligente para la evaluación y resolución automática de reclamaciones en una plataforma de comida a domicilio (estilo Glovo / UberEats / Deliveroo). El sistema analiza cada incidencia a través de un pipeline de **4 agentes especializados** que colaboran para emitir una decisión de reembolso objetiva, auditable y reproducible.
+Aplicación fullstack de comida a domicilio con **backend multi-agente** y **frontend editorial premium**. El sistema analiza cada reclamación a través de un pipeline de **4 agentes especializados** que emiten una decisión de reembolso objetiva, auditable y reproducible en segundos.
 
 ---
 
@@ -8,37 +8,40 @@ Backend inteligente para la evaluación y resolución automática de reclamacion
 
 1. [Visión general](#visión-general)
 2. [Arquitectura](#arquitectura)
-3. [Pipeline de agentes](#pipeline-de-agentes)
-4. [API — Endpoints](#api--endpoints)
-5. [Autenticación y roles](#autenticación-y-roles)
-6. [Primera puesta en marcha](#primera-puesta-en-marcha)
-7. [Despliegue (Docker)](#despliegue-docker)
-8. [Tests — cómo ejecutarlos y cómo funcionan](#tests--cómo-ejecutarlos-y-cómo-funcionan)
-9. [Estructura del proyecto](#estructura-del-proyecto)
-10. [Variables de entorno](#variables-de-entorno)
+3. [Frontend — Editorial Appetition](#frontend--editorial-appetition)
+4. [Pipeline de agentes](#pipeline-de-agentes)
+5. [API — Endpoints](#api--endpoints)
+6. [Autenticación y roles](#autenticación-y-roles)
+7. [Primera puesta en marcha](#primera-puesta-en-marcha)
+8. [Despliegue (Docker)](#despliegue-docker)
+9. [Tests — cómo ejecutarlos y cómo funcionan](#tests--cómo-ejecutarlos-y-cómo-funcionan)
+10. [Estructura del proyecto](#estructura-del-proyecto)
+11. [Variables de entorno](#variables-de-entorno)
 
 ---
 
 ## Visión general
 
-| Campo | Detalle |
+| Capa | Tecnología |
 |---|---|
-| **Framework** | FastAPI + Uvicorn |
+| **Frontend** | Vite + React 18 + React Router v6 + Tailwind CSS — puerto 3000 |
+| **Gateway BFF** | FastAPI + httpx — único puerto público (9000) |
+| **Agent API** | FastAPI + Uvicorn — interno, puerto 8000 |
 | **Base de datos** | PostgreSQL 16 (SQLAlchemy 2.0 ORM + Alembic) |
-| **Autenticación** | JWT Bearer (PyJWT + bcrypt) |
+| **Autenticación** | JWT Bearer (PyJWT + bcrypt) — compartido entre Gateway y API |
 | **Agentes** | 4 agentes deterministas (MVP) — extensibles a LLM |
 | **Jobs asíncronos** | `ThreadPoolExecutor` en proceso (MVP) |
-| **Tests** | pytest, SQLite en memoria, 64 tests |
-| **Infraestructura** | Docker Compose (Postgres + API interna + Gateway BFF en puerto 9000) |
+| **Tests** | pytest + Vitest, SQLite en memoria, 135 tests (65 backend · 39 gateway · 31 frontend) |
+| **Infraestructura** | Docker Compose (Postgres + Agent API + Gateway BFF) |
 
 ---
 
 ## Arquitectura
 
 ```
-React / Next.js Frontend
+Editorial Appetition — React + Vite Frontend  :3000
          │
-         ▼  :9000 (único puerto público)
+         ▼  /gw/* proxy → :9000 (único puerto público)
 ┌────────────────────────────────────────────────┐
 │              Gateway BFF  :9000                 │
 │                                                │
@@ -110,6 +113,47 @@ GET /incidents/{id}/status  → polling de estado
 GET /incidents/{id}/result  → decisión + scores + explicaciones
 GET /incidents/{id}/audit-logs → trazabilidad completa
 ```
+
+---
+
+## Frontend — Editorial Appetition
+
+Interfaz premium de delivery construida sobre el Design System **"Editorial Appetition"** — estética de galería culinaria de alta gama. Sin librerías de componentes externas; todo implementado con Tailwind CSS puro.
+
+### Pantallas
+
+| Ruta | Descripción | Datos |
+|---|---|---|
+| `/` | Inicio — hero, Dish Spotlight, categorías, restaurantes | Mock |
+| `/buscar` | Búsqueda con sidebar de filtros (cocina, rating, fee) | Mock |
+| `/restaurante/:id` | Menú del restaurante con sidebar de categorías y carrito | Mock |
+| `/carrito` | Resumen del pedido y checkout | Estado local |
+| `/login` y `/registro` | Autenticación conectada al backend real | Backend |
+| `/reclamaciones/nueva` | Formulario de reclamación (wizard 3 pasos) | Backend |
+| `/reclamaciones/:id/estado` | Pipeline en tiempo real con polling cada 2 s | Backend |
+| `/reclamaciones/:id/resolucion` | Resolución final con score bars y justificación | Backend |
+
+### Design System — tokens principales
+
+| Token | Hex | Uso |
+|---|---|---|
+| `primary` | `#a83100` | CTAs, texto activo, gradiente inicio |
+| `primary-container` | `#ff784d` | Gradiente fin, hover states |
+| `background` / `surface` | `#fff4f3` | Canvas de página (crema cálida) |
+| `on-surface` | `#4e2120` | Todo el texto (nunca `#000`) |
+| `secondary` | `#176a21` | Estados "aprobado", tags saludables |
+| `secondary-container` | `#9df197` | Chips de selección |
+
+### Arrancar el frontend
+
+```bash
+cd frontend
+npm install
+npm run dev      # → http://localhost:3000
+```
+
+> El servidor de desarrollo proxea automáticamente `/gw/*` → `http://localhost:9000`.  
+> Requiere que el backend esté levantado (`docker compose up -d`).
 
 ---
 
@@ -397,7 +441,18 @@ Esto hace automáticamente:
 - Arranca el **Agent API** con hot-reload (interno, puerto 8000 no expuesto al host).
 - Construye y arranca el **Gateway BFF** con hot-reload en el puerto **9000**.
 
-### 4. Verificar que todo funciona
+### 4. Arrancar el frontend
+
+```bash
+cd frontend
+npm install
+npm run dev
+# → http://localhost:3000
+```
+
+> El proxy Vite redirige `/gw/*` al Gateway en `localhost:9000` automáticamente.
+
+### 5. Verificar que todo funciona
 
 ```bash
 # Gateway (único punto de entrada externo)
@@ -410,7 +465,7 @@ Abre el Swagger UI del Gateway: **http://localhost:9000/docs**
 > El puerto 8000 (Agent API) **no** es accesible desde el host en Docker.  
 > Para desarrollo local sin Docker, el Agent API sí está en `http://localhost:8000`.
 
-### 5. (Opcional) Cargar datos de prueba sintéticos
+### 6. (Opcional) Cargar datos de prueba sintéticos
 
 ```bash
 # Desde la raíz del repo, con la BBDD levantada:
@@ -418,7 +473,7 @@ cat code/db_seed_synthetic.sql | docker exec -i app-de-comida-agentes-postgres-1
   psql -U postgres -d ntt_uber
 ```
 
-### 6. Crear tu primer usuario y probar el Gateway
+### 7. Crear tu primer usuario y probar el Gateway
 
 ```bash
 # Registrar usuario CLIENT
@@ -506,15 +561,30 @@ python3 -c "import secrets; print(secrets.token_hex(32))"
 
 ## Tests — cómo ejecutarlos y cómo funcionan
 
-### Ejecutar todos los tests
+### Backend y Gateway (pytest)
 
 ```bash
 # Con el venv activo (NO requiere Docker ni Postgres):
 source .venv/bin/activate
+
+# Agent API — 65 tests
 python -m pytest -q code/
+
+# Gateway BFF — 39 tests
+python -m pytest -q gateway/
+
+# Ambos a la vez
+python -m pytest -q code/ gateway/
 ```
 
-### Ejecutar un fichero concreto
+Resultado esperado:
+
+```
+65 passed, N warnings in ~9s     # code/
+39 passed, N warnings in ~0.2s   # gateway/
+```
+
+### Ejecutar un fichero concreto (backend)
 
 ```bash
 python -m pytest -q code/tests/test_api_incidents.py
@@ -522,15 +592,68 @@ python -m pytest -q code/tests/test_orchestrator.py
 python -m pytest -v code/tests/test_tools.py   # -v para ver nombres de tests
 ```
 
-### Resultado esperado
+### Frontend (Vitest)
+
+```bash
+cd frontend
+
+# Modo watch (desarrollo)
+npm test
+
+# Una sola pasada (CI)
+npm run test:run
+```
+
+Resultado esperado:
 
 ```
-64 passed, 114 warnings in 9s
+✓ src/services/api.test.js         (11 tests)
+✓ src/context/AuthContext.test.jsx  (9 tests)
+✓ src/components/Navbar.test.jsx   (11 tests)
+
+Test Files  3 passed (3)
+     Tests  31 passed (31)
 ```
 
 ---
 
-### Qué se testea y cómo
+### Qué se testea y cómo — Frontend
+
+#### `src/services/api.test.js` — Tests del servicio HTTP
+
+Mockea `fetch` globalmente con `vi.stubGlobal`. Verifica:
+- `auth.register()` — cuerpo JSON correcto, header `Content-Type`, token Bearer de localStorage.
+- `auth.login()` — envía `URLSearchParams` con `username/password/grant_type`.
+- `incidents.submit()` — cuerpo JSON con `incident_type`, header `Authorization: Bearer`.
+- `incidents.status/result()` — método GET a la URL correcta.
+- Manejo de errores — extrae el mensaje de `detail`, de arrays Pydantic y del código HTTP.
+
+#### `src/context/AuthContext.test.jsx` — Tests del contexto de autenticación
+
+Mockea `../services/api` con `vi.mock`. Verifica con `renderHook`:
+- Estado inicial vacío (sin usuario, sin error).
+- Rehidratación desde `localStorage` al montar.
+- `login()` exitoso — actualiza `user` y `localStorage`.
+- `login()` fallido — establece `error`, `user` permanece `null`.
+- `register()` — llama al API de registro, luego auto-login, persiste `user_id`.
+- `logout()` — vacía estado y todas las claves de `localStorage`.
+- `clearError()` — resetea el error a `null`.
+- Guard: `useAuth()` fuera de `AuthProvider` lanza error.
+
+#### `src/components/Navbar.test.jsx` — Tests del componente Navbar
+
+Mockea ambos contextos con `vi.mock`. Verifica:
+- Estado desconectado — muestra enlace "Entrar".
+- Estado conectado — muestra `full_name` del usuario y botón "Salir".
+- Fallback a prefijo del email cuando no hay `full_name`.
+- Click en "Salir" llama a `logout()`.
+- Badge del carrito: sin badge si `count = 0`, muestra número, `9+` para >9 ítems.
+- Header nunca tiene `bg-transparent` — siempre legible.
+- Header tiene clase `bg-surface` en estado inicial (sin scroll).
+
+---
+
+### Qué se testea y cómo — Backend
 
 #### `test_tools.py` — Tests unitarios de scoring
 
@@ -600,6 +723,7 @@ Tests end-to-end usando `TestClient` de FastAPI con **SQLite en memoria** (sin P
 | `test_full_pipeline_create_run_result` | Flujo completo: create → run → status COMPLETED → result con scores, decisión, explicaciones y audit logs |
 | `test_health_risk_escalates_pipeline` | Descripción sanitaria → status ESCALATED_HEALTH_PRIORITY |
 | `test_run_idempotent_when_completed` | Segundo `/run` sobre incidencia COMPLETED → mismo run_id |
+| `test_create_incident_with_arbitrary_order_id` | `order_id` libre (sin FK) → creación correcta (regresión del fix de FK) |
 | `test_list_user_incidents` | Lista las incidencias propias del usuario |
 
 ---
@@ -614,20 +738,51 @@ Tests end-to-end usando `TestClient` de FastAPI con **SQLite en memoria** (sin P
 ├── alembic.ini                 # Configuración de Alembic
 ├── .env                        # Variables de entorno (no commitear en prod)
 ├── .venv/                      # Entorno virtual Python (local)
+├── stitch-report-*.md          # Informe de diseño del frontend (Stitch)
+│
+├── frontend/                   # React + Vite — puerto 3000
+│   ├── package.json
+│   ├── tailwind.config.js      # Tokens del Design System "Editorial Appetition"
+│   ├── vite.config.js          # Proxy /gw/* → localhost:9000
+│   ├── vitest.config.js        # Vitest + jsdom + @testing-library/react
+│   └── src/
+│       ├── test/
+│       │   └── setup.js        # @testing-library/jest-dom matchers
+│       ├── context/
+│       │   ├── AuthContext.jsx # React Context: user, login, register, logout (+ tests)
+│       │   └── CartContext.jsx
+│       ├── hooks/              # usePolling
+│       ├── services/
+│       │   ├── api.js          # Fetch wrapper con JWT Bearer (+ tests)
+│       │   └── api.test.js
+│       ├── data/mockData.js    # Restaurantes, platos y categorías de demo
+│       ├── components/
+│       │   ├── Navbar.jsx      # Siempre visible (bg-surface/80), refleja auth state (+ tests)
+│       │   ├── Navbar.test.jsx
+│       │   ├── RestaurantCard.jsx
+│       │   ├── DishSpotlight.jsx
+│       │   └── PipelineTracker.jsx
+│       └── pages/              # Home, Buscar, Restaurante, Carrito, Login, Registro,
+│                               # ReclamacionNueva, ReclamacionEstado, ReclamacionResolucion
 │
 ├── gateway/                    # BFF Gateway (puerto 9000)
 │   ├── Dockerfile
 │   ├── requirements.txt
-│   └── src/
-│       ├── main.py             # FastAPI app + CORS + routers
-│       ├── config.py           # Settings (AGENT_API_URL, JWT_SECRET_KEY, CORS_ORIGINS)
-│       ├── auth.py             # Validación JWT local → UserClaims
-│       ├── clients/
-│       │   └── agent_client.py # AsyncClient httpx → Agent API interna
-│       └── routers/
-│           ├── auth_proxy.py   # POST /gw/v1/auth/register|token
-│           ├── incidents_proxy.py # CRUD + /submit combinado
-│           └── stream.py       # GET /gw/v1/incidents/{id}/stream (SSE)
+│   ├── src/
+│   │   ├── main.py             # FastAPI app + CORS + routers
+│   │   ├── config.py           # Settings (AGENT_API_URL, JWT_SECRET_KEY, CORS_ORIGINS)
+│   │   ├── auth.py             # Validación JWT local → UserClaims
+│   │   ├── clients/
+│   │   │   └── agent_client.py # AsyncClient httpx → Agent API interna
+│   │   └── routers/
+│   │       ├── auth_proxy.py   # POST /gw/v1/auth/register|token
+│   │       ├── incidents_proxy.py # CRUD + /submit combinado
+│   │       └── stream.py       # GET /gw/v1/incidents/{id}/stream (SSE)
+│   └── tests/
+│       ├── conftest.py         # mock httpx.AsyncClient, make_token, gw_client fixture
+│       ├── test_auth.py        # JWT unit tests + auth proxy integration (39 tests total)
+│       ├── test_incidents.py   # Guards 401, proxy routes, /submit flow, token forwarding
+│       └── test_stream.py      # SSE: terminal/multi-evento/errores/headers
 │
 └── code/
     ├── requirements.txt
@@ -668,8 +823,9 @@ Tests end-to-end usando `TestClient` de FastAPI con **SQLite en memoria** (sin P
     │   │   │   └── users_repo.py       # Consulta de usuarios
     │   │   └── migrations/
     │   │       └── versions/
-    │   │           ├── 1c43ce78a28c_init_schema.py          # Esquema inicial
-    │   │           └── a2f3c9e1b847_add_auth_fields_to_users.py  # email + hashed_password + role
+    │   │           ├── 1c43ce78a28c_init_schema.py
+    │   │           ├── a2f3c9e1b847_add_auth_fields_to_users.py  # email + hashed_password + role
+    │   │           └── 18f40b05b025_drop_fk_incidents_order_id.py # order_id libre (sin FK a orders)
     │   │
     │   └── domain/
     │       ├── enums.py                # IncidentStatus, UserRole
@@ -681,7 +837,7 @@ Tests end-to-end usando `TestClient` de FastAPI con **SQLite en memoria** (sin P
         ├── test_agents.py              # Unit — agentes con mock DB
         ├── test_orchestrator.py        # Integration — pipeline completo con repos falsos
         ├── test_repositories.py        # Unit — repositorios con DummyDB
-        └── test_api_incidents.py       # Integration — API end-to-end con SQLite
+        └── test_api_incidents.py       # Integration — API end-to-end con SQLite (incl. regresión FK)
 ```
 
 ---

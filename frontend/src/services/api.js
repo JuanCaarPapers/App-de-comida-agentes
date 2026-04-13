@@ -66,6 +66,7 @@ export const incidents = {
         order_id,
         description,
         incident_type: category,
+        user_id: localStorage.getItem('ea_user_id'),
       },
     }),
 

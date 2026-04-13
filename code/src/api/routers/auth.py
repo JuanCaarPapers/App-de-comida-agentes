@@ -46,6 +46,7 @@ def register(payload: RegisterIn, db: Session = Depends(get_db)) -> RegisterOut:
         role=payload.role.value,
         account_status="active",
         created_at=datetime.utcnow(),
+        restaurant_id=payload.restaurant_id,
     )
     db.add(user)
     return RegisterOut(user_id=user_id, email=payload.email, role=payload.role)
@@ -68,4 +69,10 @@ def login(
             headers={"WWW-Authenticate": "Bearer"},
         )
     token = create_access_token(user_id=user.user_id, role=user.role)
-    return TokenOut(access_token=token, token_type="bearer")
+    return TokenOut(
+        access_token=token,
+        token_type="bearer",
+        user_id=user.user_id,
+        role=user.role,
+        restaurant_id=user.restaurant_id,
+    )

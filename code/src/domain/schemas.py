@@ -26,6 +26,7 @@ class RegisterIn(BaseModel):
     email: str
     password: str
     role: UserRole = UserRole.CLIENT
+    restaurant_id: Optional[str] = None
 
 
 class RegisterOut(BaseModel):
@@ -37,6 +38,9 @@ class RegisterOut(BaseModel):
 class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"
+    user_id: str
+    role: str
+    restaurant_id: Optional[str] = None
 
 
 # ── Users ─────────────────────────────────────────────────────────────────────
@@ -52,6 +56,21 @@ class UserOut(BaseModel):
     trust_score_current: Optional[int]
     fraud_flag: bool
     created_at: datetime
+
+
+# ── Orders ───────────────────────────────────────────────────────────────────
+
+class OrderCreateIn(BaseModel):
+    restaurant_id: Optional[str] = None
+    order_value: float
+
+
+class OrderOut(BaseModel):
+    order_id: str
+    restaurant_id: Optional[str]
+    order_value: float
+    delivery_timestamp: Optional[datetime]
+    status: Optional[str]
 
 
 # ── Incidents ─────────────────────────────────────────────────────────────────
@@ -124,6 +143,27 @@ class IncidentListItemOut(BaseModel):
     incident_type: str
     status: IncidentStatus
     created_at: datetime
+
+
+# ── Restaurant panel ──────────────────────────────────────────────────────────
+
+class IncidentSummaryOut(BaseModel):
+    incident_id: str
+    incident_type: str
+    status: IncidentStatus
+    created_at: datetime
+    decision_type: Optional[str] = None
+    refund_amount: Optional[float] = None
+    justification: Optional[str] = None
+
+
+class RestaurantOrderOut(BaseModel):
+    order_id: str
+    user_id: str
+    order_value: float
+    delivery_timestamp: Optional[datetime]
+    status: Optional[str]
+    incidents: list[IncidentSummaryOut] = Field(default_factory=list)
 
 
 # ── Audit ─────────────────────────────────────────────────────────────────────

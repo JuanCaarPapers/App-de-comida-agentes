@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from src.api.routers.agent_graph import router as agent_graph_router
 from src.api.routers.auth import router as auth_router
 from src.api.routers.incidents import router as incidents_router
+from src.api.routers.restaurant import router as restaurant_router
 from src.api.routers.users import router as users_router
 
 load_dotenv()
@@ -25,6 +26,7 @@ app.include_router(agent_graph_router, prefix="/api/agent")
 app.include_router(auth_router)
 app.include_router(incidents_router)
 app.include_router(users_router)
+app.include_router(restaurant_router)
 
 
 @app.get("/")

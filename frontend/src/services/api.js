@@ -34,13 +34,28 @@ async function request(method, path, { json, form } = {}) {
 
 // ─── Auth ──────────────────────────────────────────────────────────────────
 export const auth = {
-  register: ({ email, password, full_name }) =>
-    request('POST', '/auth/register', { json: { email, password, full_name } }),
+  register: ({ email, password, full_name, role, restaurant_id }) =>
+    request('POST', '/auth/register', { json: { email, password, full_name, role, restaurant_id } }),
 
   login: ({ email, password }) =>
     request('POST', '/auth/token', {
       form: { username: email, password, grant_type: 'password' },
     }),
+}
+
+// ─── Orders ────────────────────────────────────────────────────────────────
+export const orders = {
+  create: ({ restaurant_id, order_value }) =>
+    request('POST', '/users/me/orders', { json: { restaurant_id, order_value } }),
+
+  getByUser: (userId) =>
+    request('GET', `/users/${userId}/orders`),
+}
+
+// ─── Restaurant ────────────────────────────────────────────────────────────
+export const restaurant = {
+  getOrders: () =>
+    request('GET', '/restaurant/orders'),
 }
 
 // ─── Incidents ─────────────────────────────────────────────────────────────
@@ -50,8 +65,7 @@ export const incidents = {
       json: {
         order_id,
         description,
-        incident_type: category,   // backend uses incident_type
-        user_id: localStorage.getItem('ea_user_id') || 'u_000001',
+        incident_type: category,
       },
     }),
 

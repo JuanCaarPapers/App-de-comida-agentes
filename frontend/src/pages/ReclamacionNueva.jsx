@@ -1,21 +1,79 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { incidents } from '../services/api'
-import { demoOrderIds, claimCategories } from '../data/mockData'
+import { incidents, orders } from '../services/api'
+import { restaurants, claimCategories } from '../data/mockData'
+import { loadOrders, mergeOrders } from '../data/ordersStore'
+
+const restaurantNameById = Object.fromEntries(restaurants.map(r => [r.id, r.name]))
+
+function orderLabel(order) {
+  const num = order.order_id.replace(/^o_0*/, '#')
+  const rest = restaurantNameById[order.restaurant_id] || order.restaurant_id || 'Restaurante desconocido'
+  return `Pedido ${num} — ${rest}`
+}
 
 export default function ReclamacionNueva() {
   const { user } = useAuth()
   const navigate  = useNavigate()
+  const location  = useLocation()
+  const preselected = location.state?.preselectedOrderId ?? null
 
-  const [orderId,      setOrderId]      = useState(demoOrderIds[0].id)
+  const [userOrders,   setUserOrders]   = useState([])
+  const [ordersLoading, setOrdersLoading] = useState(false)
+  const [orderId,      setOrderId]      = useState('')
   const [category,     setCategory]     = useState('')
   const [description,  setDescription]  = useState('')
   const [submitting,   setSubmitting]   = useState(false)
   const [error,        setError]        = useState(null)
 
+  // Resolver user_id desde todas las fuentes disponibles
+  const resolvedUserId = user?.user_id
+    || localStorage.getItem('ea_user_id')
+    || (() => {
+      try {
+        const stored = JSON.parse(localStorage.getItem('ea_user') || '{}')
+        if (stored.token) {
+          const p = JSON.parse(atob(stored.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')))
+          return p?.sub ?? null
+        }
+      } catch { return null }
+    })()
+
+  // Cargar pedidos del usuario al montar o cuando cambie el userId
+  useEffect(() => {
+    if (!resolvedUserId) return
+
+    const local = loadOrders(resolvedUserId)
+    if (local.length > 0) {
+      setUserOrders(local)
+      setOrdersLoading(false)
+    } else {
+      setOrdersLoading(true)
+    }
+
+    orders.getByUser(resolvedUserId)
+      .then(apiData => setUserOrders(mergeOrders(apiData, local)))
+      .catch(() => {})
+      .finally(() => setOrdersLoading(false))
+  }, [resolvedUserId])
+
+  // Sincronizar orderId cada vez que cambie la lista de pedidos
+  useEffect(() => {
+    if (userOrders.length === 0) return
+    // Si hay un pedido preseleccionado y existe en la lista, usarlo
+    if (preselected && userOrders.some(o => o.order_id === preselected)) {
+      setOrderId(preselected)
+      return
+    }
+    // Si el orderId actual ya está en la lista, no cambiar
+    if (orderId && userOrders.some(o => o.order_id === orderId)) return
+    // Si no, seleccionar el primero
+    setOrderId(userOrders[0].order_id)
+  }, [userOrders])
+
   const charCount = description.length
-  const isValid   = category && description.trim().length >= 20
+  const isValid   = orderId && category && description.trim().length >= 20
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -88,15 +146,35 @@ export default function ReclamacionNueva() {
             <label className="block text-xs font-display font-semibold text-on-surface-variant uppercase tracking-wider mb-3">
               Paso 1 — Selecciona el pedido
             </label>
-            <select
-              value={orderId}
-              onChange={e => setOrderId(e.target.value)}
-              className="input-field"
-            >
-              {demoOrderIds.map(o => (
-                <option key={o.id} value={o.id}>{o.label}</option>
-              ))}
-            </select>
+            {ordersLoading ? (
+              <div className="flex items-center gap-2 text-sm font-body text-on-surface-variant py-2">
+                <span className="w-4 h-4 rounded-full border-2 border-on-surface-variant/30 border-t-on-surface-variant animate-spin" />
+                Cargando tus pedidos...
+              </div>
+            ) : userOrders.length > 0 ? (
+              <select
+                value={orderId}
+                onChange={e => setOrderId(e.target.value)}
+                className="input-field"
+              >
+                {userOrders.map(o => (
+                  <option key={o.order_id} value={o.order_id}>{orderLabel(o)}</option>
+                ))}
+              </select>
+            ) : (
+              <div className="space-y-2">
+                <input
+                  type="text"
+                  value={orderId}
+                  onChange={e => setOrderId(e.target.value.trim())}
+                  placeholder="Ej: o_000000001"
+                  className="input-field"
+                />
+                <p className="text-xs font-body text-on-surface-variant">
+                  No se encontraron pedidos en tu cuenta. Puedes introducir el ID del pedido manualmente.
+                </p>
+              </div>
+            )}
           </div>
 
           {/* Step 2 — Category */}

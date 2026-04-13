@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 
 from src.api.deps import create_access_token, get_db
 from src.db.models import User
@@ -41,7 +42,7 @@ def register(payload: RegisterIn, db: Session = Depends(get_db)) -> RegisterOut:
     user_id = f"u_{uuid4().hex}"
     user = User(
         user_id=user_id,
-        email=payload.email,
+        email=payload.email.strip().lower(),
         hashed_password=_hash_password(payload.password),
         role=payload.role.value,
         account_status="active",
@@ -49,7 +50,15 @@ def register(payload: RegisterIn, db: Session = Depends(get_db)) -> RegisterOut:
         restaurant_id=payload.restaurant_id,
     )
     db.add(user)
-    return RegisterOut(user_id=user_id, email=payload.email, role=payload.role)
+    try:
+        db.flush()  # fuerza validación de constraints antes del commit final
+    except IntegrityError:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Error al registrar usuario (posible email duplicado o datos inválidos)",
+        )
+
+    return RegisterOut(user_id=user_id, email=user.email, role=payload.role)
 
 
 @router.post(
